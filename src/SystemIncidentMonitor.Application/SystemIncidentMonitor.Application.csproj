@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SystemIncidentMonitor.Application</RootNamespace>
+    <AssemblyName>SystemIncidentMonitor.Application</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SystemIncidentMonitor.Core\SystemIncidentMonitor.Core.csproj" />
+  </ItemGroup>
+</Project>

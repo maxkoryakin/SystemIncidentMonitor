@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <RootNamespace>SystemIncidentMonitor.Infrastructure.Windows</RootNamespace>
+    <AssemblyName>SystemIncidentMonitor.Infrastructure.Windows</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SystemIncidentMonitor.Application\SystemIncidentMonitor.Application.csproj" />
+    <ProjectReference Include="..\SystemIncidentMonitor.Core\SystemIncidentMonitor.Core.csproj" />
+  </ItemGroup>
+</Project>

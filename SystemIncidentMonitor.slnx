@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SystemIncidentMonitor.App/SystemIncidentMonitor.App.csproj" />
+    <Project Path="src/SystemIncidentMonitor.Application/SystemIncidentMonitor.Application.csproj" />
+    <Project Path="src/SystemIncidentMonitor.Core/SystemIncidentMonitor.Core.csproj" />
+    <Project Path="src/SystemIncidentMonitor.Infrastructure.Export/SystemIncidentMonitor.Infrastructure.Export.csproj" />
+    <Project Path="src/SystemIncidentMonitor.Infrastructure.Persistence/SystemIncidentMonitor.Infrastructure.Persistence.csproj" />
+    <Project Path="src/SystemIncidentMonitor.Infrastructure.Windows/SystemIncidentMonitor.Infrastructure.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SystemIncidentMonitor.App.Tests/SystemIncidentMonitor.App.Tests.csproj" />
+    <Project Path="tests/SystemIncidentMonitor.Application.Tests/SystemIncidentMonitor.Application.Tests.csproj" />
+    <Project Path="tests/SystemIncidentMonitor.Core.Tests/SystemIncidentMonitor.Core.Tests.csproj" />
+    <Project Path="tests/SystemIncidentMonitor.Infrastructure.Tests/SystemIncidentMonitor.Infrastructure.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/SystemIncidentMonitor.DeviceNotificationSpike/SystemIncidentMonitor.DeviceNotificationSpike.csproj" />
+  </Folder>
+</Solution>

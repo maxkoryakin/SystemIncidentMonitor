@@ -1,0 +1,289 @@
+<UserControl
+    x:Class="SystemIncidentMonitor.App.Views.Pages.TimelinePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock
+                FontSize="12"
+                FontWeight="Bold"
+                Foreground="{StaticResource AccentBrush}"
+                Text="{Binding TimelineLabel}" />
+            <TextBlock
+                Margin="0,6,0,0"
+                FontSize="25"
+                FontWeight="SemiBold"
+                Text="{Binding Title}" />
+            <Border
+                Margin="0,10,0,0"
+                Padding="10,7"
+                Background="#3A2C14"
+                BorderBrush="{StaticResource WarningBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+                <TextBlock
+                    Foreground="#F9D98D"
+                    Text="{Binding TimelineNotice}"
+                    TextWrapping="Wrap" />
+            </Border>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="145" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBox
+                Height="32"
+                MaxLength="256"
+                Padding="9,5"
+                VerticalContentAlignment="Center"
+                AutomationProperties.AutomationId="TimelineSearch"
+                Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                ToolTip="Search event type, source, summary, and description." />
+            <Button
+                Grid.Column="1"
+                MinWidth="70"
+                Height="32"
+                Margin="7,0,0,0"
+                AutomationProperties.AutomationId="ApplyTimelineSearch"
+                Command="{Binding SearchCommand}"
+                Content="Search" />
+            <ComboBox
+                Grid.Column="2"
+                Height="32"
+                Margin="10,0,0,0"
+                VerticalContentAlignment="Center"
+                ItemsSource="{Binding SortOptions}"
+                SelectedItem="{Binding SelectedSort}" />
+            <Button
+                Grid.Column="3"
+                MinWidth="100"
+                Height="32"
+                Margin="7,0,0,0"
+                AutomationProperties.AutomationId="PauseTimeline"
+                Command="{Binding TogglePauseCommand}"
+                Content="{Binding PauseButtonText}" />
+            <Button
+                Grid.Column="4"
+                MinWidth="66"
+                Height="32"
+                Margin="7,0,0,0"
+                Command="{Binding RefreshCommand}"
+                Content="Refresh" />
+        </Grid>
+
+        <Expander
+            Grid.Row="2"
+            Margin="0,10,0,10"
+            Foreground="{StaticResource PrimaryTextBrush}"
+            Header="Category and severity filters">
+            <Border
+                Margin="0,6,0,0"
+                Padding="10"
+                Background="#0D1626"
+                BorderBrush="{StaticResource PanelBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+                <StackPanel>
+                    <TextBlock
+                        FontSize="11"
+                        FontWeight="Bold"
+                        Foreground="{StaticResource SecondaryTextBrush}"
+                        Text="CATEGORIES" />
+                    <ItemsControl
+                        Margin="0,5,0,0"
+                        ItemsSource="{Binding CategoryFilters}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox
+                                    Margin="0,2,13,2"
+                                    Foreground="{StaticResource PrimaryTextBrush}"
+                                    Content="{Binding DisplayName}"
+                                    IsChecked="{Binding IsSelected}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock
+                        Margin="0,8,0,0"
+                        FontSize="11"
+                        FontWeight="Bold"
+                        Foreground="{StaticResource SecondaryTextBrush}"
+                        Text="SEVERITIES" />
+                    <DockPanel Margin="0,5,0,0">
+                        <Button
+                            DockPanel.Dock="Right"
+                            MinWidth="82"
+                            Padding="7,3"
+                            Command="{Binding ResetFiltersCommand}"
+                            Content="Reset all" />
+                        <ItemsControl
+                            ItemsSource="{Binding SeverityFilters}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox
+                                        Margin="0,2,13,2"
+                                        Foreground="{StaticResource PrimaryTextBrush}"
+                                        Content="{Binding DisplayName}"
+                                        IsChecked="{Binding IsSelected}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Expander>
+
+        <DataGrid
+            Grid.Row="3"
+            AutomationProperties.AutomationId="LiveTimelineGrid"
+            AutoGenerateColumns="False"
+            Background="#0D1626"
+            BorderBrush="{StaticResource PanelBorderBrush}"
+            BorderThickness="1"
+            CanUserAddRows="False"
+            CanUserDeleteRows="False"
+            CanUserReorderColumns="True"
+            CanUserResizeColumns="True"
+            CanUserSortColumns="False"
+            EnableColumnVirtualization="True"
+            EnableRowVirtualization="True"
+            Foreground="{StaticResource PrimaryTextBrush}"
+            GridLinesVisibility="Horizontal"
+            HeadersVisibility="Column"
+            IsReadOnly="True"
+            ItemsSource="{Binding Events}"
+            RowBackground="#101B2D"
+            AlternatingRowBackground="#132139"
+            RowDetailsVisibilityMode="VisibleWhenSelected"
+            SelectedItem="{Binding SelectedEvent}"
+            SelectionMode="Single"
+            VirtualizingPanel.IsVirtualizing="True"
+            VirtualizingPanel.VirtualizationMode="Recycling">
+            <DataGrid.Columns>
+                <DataGridTextColumn
+                    Width="92"
+                    Binding="{Binding TimestampDisplay}"
+                    Header="Time" />
+                <DataGridTextColumn
+                    Width="82"
+                    Binding="{Binding Severity}"
+                    Header="Severity" />
+                <DataGridTextColumn
+                    Width="82"
+                    Binding="{Binding Category}"
+                    Header="Category" />
+                <DataGridTextColumn
+                    Width="135"
+                    Binding="{Binding Source}"
+                    Header="Source" />
+                <DataGridTextColumn
+                    Width="*"
+                    Binding="{Binding Summary}"
+                    Header="Summary" />
+            </DataGrid.Columns>
+            <DataGrid.RowDetailsTemplate>
+                <DataTemplate>
+                    <Border
+                        Margin="8"
+                        Padding="12"
+                        Background="#17263E"
+                        BorderBrush="{StaticResource AccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock
+                                    FontWeight="Bold"
+                                    Text="Normalized details" />
+                                <TextBlock
+                                    Margin="0,7,0,0"
+                                    FontFamily="Consolas"
+                                    FontSize="11"
+                                    Foreground="{StaticResource SecondaryTextBrush}"
+                                    Text="{Binding DetailsText}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock
+                                    FontWeight="Bold"
+                                    Text="Structured payload" />
+                                <TextBlock
+                                    Margin="0,7,0,0"
+                                    FontFamily="Consolas"
+                                    FontSize="11"
+                                    Foreground="{StaticResource SecondaryTextBrush}"
+                                    Text="{Binding RawPayloadText}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </DataGrid.RowDetailsTemplate>
+        </DataGrid>
+
+        <Grid Grid.Row="4" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock
+                    Foreground="{StaticResource SecondaryTextBrush}"
+                    Text="{Binding StatusText}"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    Margin="0,3,0,0"
+                    FontSize="11"
+                    Foreground="{StaticResource SecondaryTextBrush}"
+                    Text="{Binding StorageStatus}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                <TextBlock
+                    HorizontalAlignment="Right"
+                    Foreground="{StaticResource SecondaryTextBrush}"
+                    Text="{Binding DisplayLossCount, StringFormat=Display loss counter: {0}}" />
+                <ItemsControl ItemsSource="{Binding Collectors}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock
+                                Margin="0,3,0,0"
+                                HorizontalAlignment="Right"
+                                FontSize="11"
+                                Foreground="{StaticResource SecondaryTextBrush}"
+                                Text="{Binding DisplayText, Mode=OneWay}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

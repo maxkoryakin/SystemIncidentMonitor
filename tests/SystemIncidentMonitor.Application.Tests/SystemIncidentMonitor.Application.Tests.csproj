@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>SystemIncidentMonitor.Application.Tests</RootNamespace>
+    <AssemblyName>SystemIncidentMonitor.Application.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SystemIncidentMonitor.Application\SystemIncidentMonitor.Application.csproj" />
+    <ProjectReference Include="..\..\src\SystemIncidentMonitor.Core\SystemIncidentMonitor.Core.csproj" />
+  </ItemGroup>
+</Project>

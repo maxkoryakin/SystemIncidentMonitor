@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SystemIncidentMonitor.Infrastructure.Persistence</RootNamespace>
+    <AssemblyName>SystemIncidentMonitor.Infrastructure.Persistence</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SystemIncidentMonitor.Application\SystemIncidentMonitor.Application.csproj" />
+    <ProjectReference Include="..\SystemIncidentMonitor.Core\SystemIncidentMonitor.Core.csproj" />
+  </ItemGroup>
+</Project>
