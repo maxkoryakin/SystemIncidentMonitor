@@ -15,6 +15,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public MainWindowViewModel(
         DashboardPageViewModel dashboardPage,
         TimelinePageViewModel timelinePage,
+        ConfigurationPageViewModel configurationPage,
         DocumentationPageViewModel documentationPage,
         ApplicationFeatureState featureState)
     {
@@ -47,8 +48,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             new(
                 "configuration",
                 "Configuration",
-                "Later",
-                page: null),
+                "Available",
+                configurationPage),
             new(
                 "documentation",
                 "How it works",

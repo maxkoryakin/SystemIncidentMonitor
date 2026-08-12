@@ -14,6 +14,8 @@ using SystemIncidentMonitor.Core.Models;
 using SystemIncidentMonitor.Core.Services;
 using SystemIncidentMonitor.Infrastructure.Persistence;
 using SystemIncidentMonitor.Infrastructure.Windows.DeviceNotifications;
+using SystemIncidentMonitor.Infrastructure.Windows.EventLogs;
+using SystemIncidentMonitor.Infrastructure.Windows.Processes;
 
 namespace SystemIncidentMonitor.App.Hosting;
 
@@ -27,13 +29,25 @@ public static class AppHost
         SyntheticCollectorOptions? syntheticCollectorOptions = null,
         LiveTimelineOptions? liveTimelineOptions = null,
         DeviceNotificationCollectorOptions? deviceCollectorOptions = null,
+        WindowsEventLogCollectorOptions? eventLogCollectorOptions = null,
         bool enableSyntheticCollector = false,
-        bool enableDeviceCollector = true)
+        bool enableDeviceCollector = true,
+        bool enableEventLogCollectors = true,
+        ProcessCollectorOptions? processCollectorOptions = null,
+        WatchedProcessRegistryOptions? watchedProcessOptions = null,
+        bool enableProcessCollector = true)
     {
         string logDirectory =
             internalLogDirectory ?? AppPaths.GetInternalLogDirectory();
         string eventDatabasePath =
             databasePath ?? AppPaths.GetEventDatabasePath();
+        WindowsEventLogCollectorOptions eventLogOptions =
+            eventLogCollectorOptions ??
+            new WindowsEventLogCollectorOptions();
+        bool hasEnabledEventLogCollectors =
+            enableEventLogCollectors &&
+            eventLogOptions.Subscriptions.Any(
+                definition => definition.Enabled);
 
         var fileLogger = new LocalFileLoggerProvider(logDirectory);
 
@@ -82,10 +96,26 @@ public static class AppHost
                         services.AddSingleton(
                             deviceCollectorOptions ??
                             new DeviceNotificationCollectorOptions());
+                        services.AddSingleton(eventLogOptions);
+                        services.AddSingleton(
+                            processCollectorOptions ??
+                            new ProcessCollectorOptions());
+                        services.AddSingleton(
+                            watchedProcessOptions ??
+                            new WatchedProcessRegistryOptions());
                         services.AddSingleton(
                             new ApplicationFeatureState(
                                 enableDeviceCollector,
+                                hasEnabledEventLogCollectors,
+                                enableProcessCollector,
                                 enableSyntheticCollector));
+                        services.AddSingleton<WatchedProcessRegistry>();
+                        services.AddSingleton<IWatchedProcessRegistry>(
+                            provider => provider.GetRequiredService<
+                                WatchedProcessRegistry>());
+                        services.AddSingleton<
+                            IRedactionService,
+                            PrivacyRedactionService>();
                         services.AddSingleton<
                             IAsyncDelay,
                             SystemAsyncDelay>();
@@ -140,8 +170,51 @@ public static class AppHost
                                 DeviceNotificationCollector>();
                         }
 
+                        if (hasEnabledEventLogCollectors)
+                        {
+                            services.AddSingleton<
+                                IWindowsEventLogSubscriptionFactory,
+                                WindowsEventLogSubscriptionFactory>();
+
+                            foreach (EventLogSubscriptionDefinition definition in
+                                     eventLogOptions.Subscriptions.Where(
+                                         definition => definition.Enabled))
+                            {
+                                services.AddSingleton<IEventCollector>(
+                                    provider =>
+                                    {
+                                        IWindowsEventLogSubscriptionFactory factory =
+                                            provider.GetRequiredService<
+                                                IWindowsEventLogSubscriptionFactory>();
+                                        return new WindowsEventLogCollector(
+                                            definition,
+                                            eventLogOptions,
+                                            factory.Create(definition),
+                                            provider.GetRequiredService<
+                                                IDiagnosticEventNormalizer>(),
+                                            provider.GetRequiredService<
+                                                IRedactionService>(),
+                                            provider.GetRequiredService<
+                                                ICollectorHealthReporter>());
+                                    });
+                            }
+                        }
+
+                        if (enableProcessCollector)
+                        {
+                            services.AddSingleton<
+                                IProcessObservationSource,
+                                WindowsProcessObservationSource>();
+                            services.AddSingleton<
+                                IEventCollector,
+                                ProcessCollector>();
+                        }
+
                         services.AddSingleton<CollectorHealthStore>();
                         services.AddSingleton<ICollectorHealthService>(
+                            provider => provider.GetRequiredService<
+                                CollectorHealthStore>());
+                        services.AddSingleton<ICollectorHealthReporter>(
                             provider => provider.GetRequiredService<
                                 CollectorHealthStore>());
                         services.AddHostedService<
@@ -168,6 +241,7 @@ public static class AppHost
                             provider => provider.GetRequiredService<
                                 CollectorSupervisor>());
                         services.AddSingleton<DashboardPageViewModel>();
+                        services.AddSingleton<ConfigurationPageViewModel>();
                         services.AddSingleton<DocumentationPageViewModel>();
                         services.AddSingleton<MainWindowViewModel>();
                         services.AddSingleton<MainWindow>();

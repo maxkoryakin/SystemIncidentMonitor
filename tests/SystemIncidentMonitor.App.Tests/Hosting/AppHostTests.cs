@@ -15,7 +15,7 @@ namespace SystemIncidentMonitor.App.Tests.Hosting;
 public sealed class AppHostTests
 {
     [Fact]
-    public async Task DefaultHostRegistersOnlyProductionDeviceCollector()
+    public async Task DefaultHostRegistersProductionWindowsCollectors()
     {
         string testDirectory = Path.Combine(
             Path.GetTempPath(),
@@ -42,27 +42,57 @@ public sealed class AppHostTests
             DocumentationPageViewModel documentation =
                 host.Services.GetRequiredService<
                     DocumentationPageViewModel>();
+            ConfigurationPageViewModel configuration =
+                host.Services.GetRequiredService<
+                    ConfigurationPageViewModel>();
 
             Assert.Equal(
-                "windows-device-notifications",
-                Assert.Single(supervisor.CollectorIds));
+                [
+                    "windows-device-notifications",
+                    "windows-event-log.application",
+                    "windows-event-log.driver-frameworks-user-mode",
+                    "windows-event-log.system",
+                    "windows-processes",
+                ],
+                supervisor.CollectorIds.Order(
+                    StringComparer.Ordinal));
             Assert.True(featureState.DeviceCollectorEnabled);
+            Assert.True(featureState.EventLogCollectorEnabled);
+            Assert.True(featureState.ProcessCollectorEnabled);
             Assert.False(featureState.SyntheticCollectorEnabled);
             Assert.Equal(
-                "Device monitoring active",
+                "System monitoring active",
                 featureState.MonitoringStatus);
             Assert.Equal(
                 featureState.MonitoringStatus,
                 mainWindow.MonitoringStatus);
             Assert.Contains(
-                "Windows device arrivals",
+                "Windows device changes",
                 timeline.TimelineNotice,
                 StringComparison.Ordinal);
+            Assert.True(
+                Assert.Single(
+                        mainWindow.NavigationItems,
+                        item => item.Id == "configuration")
+                    .IsAvailable);
             Assert.Contains(
                 documentation.Sections,
                 section =>
                     section.StatusLabel ==
-                    "Device monitoring available");
+                    "Event Log monitoring available");
+            Assert.Contains(
+                documentation.Sections,
+                section =>
+                    section.StatusLabel ==
+                    "Process monitoring available");
+
+            configuration.NewExecutableName = "notepad";
+            configuration.AddProcessCommand.Execute(parameter: null);
+            Assert.Equal(
+                ["notepad.exe"],
+                configuration.WatchedProcesses);
+            configuration.RemoveProcessCommand.Execute("notepad.exe");
+            Assert.Empty(configuration.WatchedProcesses);
         }
         finally
         {
@@ -99,7 +129,9 @@ public sealed class AppHostTests
                     visibleCapacity: 50,
                     readBatchSize: 10),
             enableSyntheticCollector: true,
-            enableDeviceCollector: false);
+            enableDeviceCollector: false,
+            enableEventLogCollectors: false,
+            enableProcessCollector: false);
 
         try
         {

@@ -1,8 +1,8 @@
 # Collector Design and Status
 
-> Status: collector foundation and Step 7 production device collector implemented
+> Status: collector foundation plus Step 7 device, Step 8 Event Log, and Step 9 process collectors implemented
 >
-> Last updated: 2026-07-27
+> Last updated: 2026-08-03
 
 Collectors are independent, replaceable event sources. They observe Windows state, normalize observations, and publish them to the shared event pipeline.
 
@@ -99,7 +99,7 @@ Non-elevated registration, present-interface mapping, bounded removal-cache clea
 
 ### Windows Event Log collector
 
-**Status:** planned for Step 8
+**Status:** implemented and enabled by default; controlled live-delivery and Windows 11 acceptance pending
 
 **Basic elevation:** normally no; channel-specific access may require elevation
 
@@ -110,7 +110,8 @@ Configuration:
 - Channel name
 - XPath query
 - Enabled state
-- Optional allowlisted provider/event IDs/keywords
+- Whether the localized formatted description is included
+- Optional indexed structured-property allowlist
 
 Default candidates:
 
@@ -121,13 +122,25 @@ Default candidates:
 
 One invalid, disabled, missing, or inaccessible channel must not prevent other subscriptions. Raw XML is disabled by default. Watchers and every delivered `EventRecord` are disposed.
 
+The production host creates one independently supervised collector per enabled subscription. Default definitions are `System`, `Application`, and `Microsoft-Windows-DriverFrameworks-UserMode/Operational`, each with the `*` XPath query. Windows availability and enabled state are checked at startup. A permanent channel problem emits `event-log-subscription-degraded`, updates that collector's health, and keeps the collector alive without retry churn; a transient watcher failure returns to the supervisor's bounded retry policy.
+
+Each watcher callback wraps the delivered `EventRecord` and attempts a non-blocking write to its collector-owned 1,024-record bounded queue. All property access, message formatting, normalization, redaction, and pipeline publishing run on the collector worker. A record rejected at either callback boundary is disposed immediately and counted; `event-log-record-loss` makes observed loss visible. Records remaining during cancellation are drained and disposed.
+
+Before a watcher starts, a bounded one-record `EventLogReader` probe verifies that the configured query can execute and disposes the validation record. Watchers subscribe only to future records (`readExistingEvents: false`). Repeated start/stop native integration tests verify that no watcher remains registered.
+
+Normalized `event-log-record` values include the best available UTC timestamp, provider, Windows event ID, channel, standard level mapping, process ID, record/activity identifiers, and safe description. Only explicitly selected indexed properties enter the structured payload. Unsupported property types become `null`; individual field/formatting failures do not discard the safer core metadata. Raw XML is never requested.
+
+Formatted descriptions and selected string properties are bounded and redacted before persistence. Each selected string is capped at 1,024 UTF-8 bytes and the selected values share a 16,384-byte payload budget. The current redactor removes detected user-profile/drive/UNC paths, email addresses, HTTP(S) URLs, IPv4/IPv6 addresses, and the current username/computer name. If redaction cannot complete, that text is omitted and the collector becomes visibly degraded. Redaction is defense in depth, so users must still review later exports.
+
+Automated fake-adapter tests cover normalization, severity/time mapping, allowlisting, redaction, unreadable records, permanent/retryable failures, overflow, disposal, duplicate starts, and restarts. Non-elevated native lifecycle tests pass for System and Application on Windows 10 build 19045 x64; missing-channel and invalid-query classification also pass. The Driver Frameworks default channel is disabled on that machine and correctly remains an independent degraded subscription. See `README.md` for the outstanding live-record and Windows 11 procedure.
+
 ### Process collector
 
-**Status:** planned for Step 9
+**Status:** implemented in Step 9
 
 **Basic elevation:** no for ordinary same-user processes; access varies
 
-**Source:** implementation spike will choose trace events plus polling/handle fallback
+**Source:** filtered WMI process start/stop trace when accessible, with non-elevated watched-name polling reconciliation
 
 Configuration:
 
@@ -136,16 +149,26 @@ Configuration:
 - Restart-loop time/count window
 - Optional responsiveness interval
 
-Planned events:
+Events:
 
-- Start
-- Exit
-- Reliably observed exit/crash information
-- Unexpected restart
-- Rapid restart loop
-- Responsiveness degradation when Windows provides a meaningful result
+- `process-observed-running`
+- `process-started`
+- `process-exited`
+- `process-restart-loop`
+- `process-not-responding`
+- `process-responsive`
+- `process-observation-degraded`
+- `process-observation-loss`
 
-Process instances are identified by PID plus observed start time. Missing exit code or permission is `unknown`, never automatically labeled a crash.
+The configuration page accepts a filename such as `notepad.exe`, rejects paths, applies changes immediately, and caps the list at 32 names by default. The list is session-only until Step 14 profile persistence. The production source never requests command lines, paths, owners/SIDs, window titles, loaded modules, or unrelated process records.
+
+When accessible, two filtered `ManagementEventWatcher` instances subscribe to `Win32_ProcessStartTrace` and `Win32_ProcessStopTrace`. `TIME_CREATED` supplies a millisecond-normalized UTC time and the stop trace can supply `ExitStatus`. If WMI access is denied, the source reports a sanitized degraded state and continues with one-second `Process.GetProcessesByName` reconciliation only for watched names. The fallback detects already-running and longer-lived processes without elevation, but can miss processes shorter than one polling interval and normally reports exit code as unknown.
+
+Process instances are identified by PID plus observed UTC start time. `Process.StartTime` access failure uses the first observation timestamp and marks it as approximate. Missing exit code or permission is `unknown`, never automatically labeled a crash. Three starts in the default 30-second window produce one deterministic restart-loop warning; each watched name retains at most 20 start samples.
+
+Every five seconds, a process with a top-level window receives a 75 ms `WM_NULL` probe through `SendMessageTimeout`. Only not-responding/recovered transitions are emitted. Console/background processes are not applicable, not unresponsive.
+
+The native callback queue holds 1,024 observations by default and rejects non-blockingly with a visible loss event. Watcher registration is atomic, partial startup is disposed, reconfiguration releases old watchers, and shutdown is bounded. Non-elevated Windows 10 build 19045 validation confirmed the polling fallback observes a controlled `cmd.exe` start/exit and releases all resources. WMI access was denied in that session; WMI live delivery, manual WPF evidence, and Windows 11 validation remain outstanding.
 
 ### Windows service collector
 

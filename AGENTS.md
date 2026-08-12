@@ -14,9 +14,14 @@ These instructions apply to all work in this repository.
 - Step 6 contains disposable Configuration Manager and window-message device-notification prototypes, SetupAPI metadata mapping, a bounded removal cache, an opt-in runner, and native lifecycle tests.
 - Step 6 registration/enumeration/cleanup validation passed without elevation on Windows 10 build 19045 x64. Physical unplug/reconnect on Windows 10 and all Windows 11 validation remain acceptance blockers.
 - Step 7 contains the production `CM_Register_Notification` device collector, SetupAPI enrichment, bounded callback queue and removal cache, normalized device events, live-timeline integration, and fake/native lifecycle tests.
-- The production host enables the real device collector and disables synthetic generation by default. Physical USB unplug/reconnect on Windows 10/11 remains the Step 7 acceptance blocker.
+- Step 8 contains one production `EventLogWatcher` collector per configured channel/XPath, runtime availability/query validation, bounded callback queues, redacted/allowlisted normalized records, independent degraded health, and fake/native lifecycle tests.
+- Step 9 contains the production configurable process collector, a bounded session watched-name registry and WPF Configuration page, PID-plus-start-time identity, start/exit and responsiveness events, deterministic restart-loop detection, filtered optional WMI traces, and non-elevated watched-name polling fallback.
+- The production host enables the real device collector, System/Application/Driver Frameworks Event Log subscriptions, and the configurable process collector, and disables synthetic generation by default. The watched-process list starts empty.
+- Step 8 native System/Application registration, missing-channel, invalid-XPath, and cleanup validation passed without elevation on Windows 10 build 19045 x64. Controlled live-record delivery and all Windows 11 validation remain acceptance blockers.
+- Step 9 deterministic tests and the non-elevated Windows 10 build 19045 polling-fallback start/exit/cleanup test pass. WMI trace access was denied in that non-elevated session; manual WPF timeline evidence, access-enabled WMI delivery, and Windows 11 validation remain acceptance records.
+- Physical USB unplug/reconnect on Windows 10/11 remains the Step 7 acceptance blocker.
 - `SystemIncidentMonitor.slnx` at the repository root is canonical and contains six source projects, four test projects, and one disposable Step 6 tool project.
-- The current executable observes and persists Windows device-interface arrival/removal events. Other Windows collectors remain unavailable.
+- The current executable observes and persists Windows device-interface changes, configured new Event Log records, and lifecycle/responsiveness observations for executable names explicitly added under Configuration. Service collection remains unavailable.
 - Do not mark Step 7 accepted until the physical hardware records required by `README.md` and `docs/device-notification-spike.md` exist.
 - Follow [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) in order unless the user explicitly changes priorities.
 
@@ -62,7 +67,7 @@ dotnet test .\SystemIncidentMonitor.slnx --configuration Release --no-build
 dotnet publish .\src\SystemIncidentMonitor.App\SystemIncidentMonitor.App.csproj --configuration Release --runtime win-x64 --self-contained true
 ```
 
-Windows/hardware integration tests must be opt-in and categorized. Document exact commands when those test projects are created. Step 6 native integration tests use category `WindowsIntegration` and require `SIM_RUN_WINDOWS_INTEGRATION=1`.
+Windows/hardware integration tests must be opt-in and categorized. Step 6–9 native integration tests use category `WindowsIntegration` and require `SIM_RUN_WINDOWS_INTEGRATION=1`. The Step 8 live-record and Step 9 process procedures are documented in `README.md`.
 
 ## Technology and layout
 

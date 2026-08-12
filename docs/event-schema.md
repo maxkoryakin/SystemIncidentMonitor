@@ -1,14 +1,14 @@
 # Normalized Diagnostic Event Schema
 
-> Status: implemented and tested in Development Plan Step 2
+> Status: implemented in Step 2 and used by production device/Event Log/process collectors through Step 9
 >
 > Current schema version: `1`
 >
-> Last updated: 2026-07-27
+> Last updated: 2026-08-03
 
 Every collector publishes the same immutable `DiagnosticEvent`. A collector first prepares a `DiagnosticEventDraft`; `IDiagnosticEventNormalizer` validates it, fills application-owned identity and time values when absent, and returns the event that downstream code may use.
 
-Collectors do not write to SQLite or WPF. Step 7 sends production device arrival/removal events through the same pipeline, persistence, query, and WPF route previously proven with synthetic data.
+Collectors do not write to SQLite or WPF. Production device arrival/removal, Event Log, and explicitly watched process records use the same pipeline, persistence, query, and WPF route previously proven with synthetic data.
 
 ## Fields
 
@@ -70,7 +70,7 @@ Severities serialize as:
 
 The internal `unknown` enum values are sentinels and are rejected by normalization. JSON writes enum values as lower-case kebab-case strings; numeric enum values are not accepted.
 
-Event types are stable lower-case kebab-case tokens. Current production device types are `device-arrival`, `device-removal`, and `device-notification-loss`. Planned examples include `event-log-record`, `process-started`, `process-exited`, `service-status-changed`, `incident-marked`, `collector-degraded`, and `collector-recovered`. Vendor names never form part of this controlled vocabulary.
+Event types are stable lower-case kebab-case tokens. Current production types include `device-arrival`, `device-removal`, `device-notification-loss`, `event-log-record`, `event-log-record-unreadable`, `event-log-record-loss`, `event-log-subscription-degraded`, `process-observed-running`, `process-started`, `process-exited`, `process-restart-loop`, `process-not-responding`, `process-responsive`, `process-observation-degraded`, and `process-observation-loss`. Planned examples include `service-status-changed`, `incident-marked`, `collector-degraded`, and `collector-recovered`. Vendor names never form part of this controlled vocabulary.
 
 The Step 5 demonstration uses `synthetic-device-signal`, `synthetic-process-signal`, `synthetic-service-signal`, `synthetic-event-log-signal`, and `synthetic-application-signal`. Its summaries begin with `[Synthetic]`, and its raw payload contains only `synthetic: true` plus a generated sample number.
 
@@ -105,11 +105,15 @@ VID/PID alone is not treated as unique device identity. Process correlation shou
 
 The Step 7 device collector uses `device.change`, `device.interface.class`, `device.interface.path-hash`, and, when available, `device.instance`, `device.parent`, `device.vid`, and `device.pid`. Its structured raw payload allowlists the interface path, class GUID/ID, metadata status/error, friendly name, manufacturer, device class, instance/parent IDs, VID/PID, and serial. It never contains typed keyboard text.
 
+Each Step 8 Event Log subscription uses a collector ID shaped as `windows-event-log.<subscription-id>`. Its correlation properties contain `event.channel`, `event.provider`, and, when present, `event.id`, `event.record-id`, and `event.activity-id`. The structured payload contains bounded core metadata, formatted-description availability, selected indexed properties, read-failure counts, and `rawXmlIncluded: false`. Formatted text and selected string properties are redacted before the event is normalized for persistence.
+
+The Step 9 process collector uses collector ID `windows-processes`. Lifecycle events include `process.name`, `process.instance`, `process.start-time-status`, `process.restart`, and `process.exit-code-status`. `process.instance` combines PID with the best available UTC start time; the status distinguishes an exact Windows time from the first observed fallback. `process.exit-code` appears only when the source marked it reliable. The structured payload allowlists only executable name, PID, start time/status, optional exit code/status, responsiveness state, observation-source label, and restart flag. It excludes command line, executable path, owner/SID, environment, modules, and window text.
+
 ## Raw payload
 
 `rawPayload` is an optional, size-limited JSON object. Arrays, primitive JSON values, and payloads larger than 65,536 UTF-8 bytes are rejected.
 
-The normalized event owns a clone of the JSON value, so it does not depend on a collector's temporary `JsonDocument`. A raw payload is not permission to copy an entire source record: each collector must use an allowlist and exclude sensitive or unrelated content. Raw Event Log XML remains disabled by default. Export may omit raw payload even when local storage contains it.
+The normalized event owns a clone of the JSON value, so it does not depend on a collector's temporary `JsonDocument`. A raw payload is not permission to copy an entire source record: each collector must use an allowlist and exclude sensitive or unrelated content. The Step 8 collector never requests raw Event Log XML. Export may omit raw payload even when local storage contains it.
 
 ## Canonical serialization
 

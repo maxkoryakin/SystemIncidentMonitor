@@ -224,7 +224,7 @@ public sealed class DiagnosticEventStoreTests
         await using var environment = new PersistenceTestEnvironment();
         SqliteDiagnosticEventStore store = environment.CreateSqliteStore(
             retentionDeleteBatchSize: 3);
-        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateTimeOffset now = environment.Clock.UtcNow;
         DiagnosticEvent oldEvent = environment.CreateEvent(
             now.AddDays(-2),
             "Old event");

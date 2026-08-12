@@ -1,8 +1,8 @@
 # Troubleshooting
 
-> Status: Step 7 production device collector and live-timeline guidance
+> Status: Step 9 production device/Event Log/process collectors and live-timeline guidance
 >
-> Last updated: 2026-07-27
+> Last updated: 2026-08-03
 
 ## Build or test the current shell
 
@@ -20,7 +20,45 @@ Run the current application with:
 dotnet run --project .\src\SystemIncidentMonitor.App\SystemIncidentMonitor.App.csproj
 ```
 
-The window should show `Device monitoring active`. Choose **Live timeline** to see real Windows device-interface arrival and removal observations. Other Windows event categories are not active yet.
+The window should show `System monitoring active`. Choose **Live timeline** to see real Windows device-interface changes, configured Event Log records, and events for executable names added under **Configuration**. Service observation is not active yet.
+
+## Step 9 process-monitoring checklist
+
+1. Start the application without elevation.
+2. Open **Configuration**, add `notepad.exe`, and confirm the status message says it is being watched.
+3. Open **Live timeline**, enable the Process category, start and close Notepad, and confirm `process-started` plus `process-exited` appear.
+4. Inspect `process.instance` and confirm it contains PID plus UTC start time. Confirm the raw payload has no path, command line, owner, window title, or document text.
+5. If `windows-processes` is degraded with `process-trace-unavailable`, confirm the description says watched-name polling remains active. An unknown exit code and missed sub-second processes are expected limitations of this non-elevated fallback, not crash evidence.
+6. Start/close the watched executable three times within 30 seconds and confirm one transparent `process-restart-loop` warning.
+7. Remove the executable under Configuration and confirm later runs do not create new events.
+8. Restart and confirm the Step 9 list is empty because it is session-only.
+
+Run the source's opt-in Windows test with:
+
+```powershell
+$env:SIM_RUN_WINDOWS_INTEGRATION = "1"
+dotnet test .\tests\SystemIncidentMonitor.Infrastructure.Tests --configuration Debug --no-build --filter FullyQualifiedName~WindowsProcessObservationSourceWindowsTests
+Remove-Item Env:\SIM_RUN_WINDOWS_INTEGRATION
+```
+
+## Step 8 manual UI smoke checklist
+
+1. Start the application without elevation and confirm the status says `System monitoring active`.
+2. Open **Live timeline** and confirm separate collector-health entries exist for device notifications, System, Application, and Driver Frameworks User-Mode.
+3. A disabled Driver Frameworks channel may show `Degraded`; confirm System, Application, device monitoring, storage, and the timeline remain usable.
+4. Use the controlled Application-log trigger in `README.md` and confirm the new row appears without **Refresh**.
+5. Select the row and verify channel, provider, Windows event ID, severity, UTC/local time, safe description, correlation properties, and `rawXmlIncluded: false`.
+6. Search by provider and event ID, then reset the filter.
+7. Restart twice and repeat one trigger per run; confirm no duplicate watcher delivery.
+8. Close the window and confirm the process exits normally.
+
+Run native registration/failure/cleanup tests with:
+
+```powershell
+$env:SIM_RUN_WINDOWS_INTEGRATION = "1"
+dotnet test .\tests\SystemIncidentMonitor.Infrastructure.Tests --configuration Debug --no-build --filter FullyQualifiedName~WindowsEventLogCollectorWindowsTests
+Remove-Item Env:\SIM_RUN_WINDOWS_INTEGRATION
+```
 
 ## Step 7 manual UI smoke checklist
 
@@ -100,9 +138,7 @@ dotnet --list-sdks
 
 Beginning in Step 1, `global.json` will pin the required feature band. Install the documented SDK rather than changing the target ad hoc.
 
-## Planned runtime troubleshooting
-
-The following sections define the behavior the application documentation must provide once the related feature exists.
+## Runtime troubleshooting
 
 ### Collector is degraded or failed
 
@@ -118,11 +154,24 @@ The user should be able to retry a failed collector without restarting unrelated
 
 ### Event Log channel is missing or inaccessible
 
-- Confirm the channel exists and is enabled in Windows.
-- Confirm the configured channel spelling and XPath.
-- Do not elevate the whole application automatically.
-- Disable or correct only the affected subscription.
-- Other collectors and Event Log subscriptions should continue.
+- Inspect the affected `windows-event-log.<subscription-id>` health row. Reason codes distinguish `channel-missing`, `channel-disabled`, `channel-access-denied`, `query-invalid`, and retryable watcher failures.
+- Confirm the channel exists and is enabled in **Event Viewer > Applications and Services Logs** or with `wevtutil gli "<channel>"`.
+- Confirm the configured channel spelling and XPath. The default `*` query matches all new records in that channel.
+- Do not elevate the whole application automatically. If a particular channel requires access, disable it or choose a non-sensitive accessible source.
+- Correct or disable only the affected subscription. Other collectors and Event Log subscriptions continue independently.
+
+### Event Log row has no formatted message
+
+Some providers do not have readable message resources in the current Windows installation. The collector preserves provider, event ID, channel, time, level, and other safe metadata and reports the formatted-description status as unavailable. It does not fall back to raw XML.
+
+### Event Log records are missing
+
+1. Confirm the specific channel collector is `Running`, not disabled or degraded.
+2. Clear search and enable the EventLog category plus the record's expected severity.
+3. Confirm the display is not paused. Collection and storage continue while paused, but the visible rows remain fixed until resume.
+4. Remember that watchers subscribe to new records only; they do not replay existing Event Viewer history at startup.
+5. Verify the XPath independently and use the controlled Application-log trigger documented in `README.md`.
+6. Inspect `event-log-record-loss` and collector drop counters. A full callback queue is reported rather than silently ignored.
 
 ### Device unplug/reconnect does not appear
 
@@ -142,9 +191,11 @@ Composite USB devices expose multiple interfaces, such as HID keyboard, consumer
 
 ### Watched process event is missing
 
-- Confirm the configured executable name, without relying on a localized window title.
-- Very short-lived processes may expose limits in the chosen observation mechanism.
-- Access restrictions can make exit code/responsiveness unavailable.
+- Confirm the executable appears under **Configuration** and enter only its filename, without a path or localized window title.
+- Clear search and enable the Process category plus Information/Warning severities.
+- Inspect the `windows-processes` health row. `process-trace-unavailable` means WMI was inaccessible and one-second watched-name polling is active.
+- Very short-lived processes can start and stop between fallback polls. This limitation should be disclosed, never silently described as complete coverage.
+- Access restrictions can make start time, exit code, or responsiveness unavailable.
 - An unknown exit code must not be interpreted as a crash.
 
 ### Watched service event is missing

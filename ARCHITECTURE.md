@@ -1,8 +1,8 @@
 # System Incident Monitor Architecture
 
-> Status: Step 7 production device collector implemented; physical hardware acceptance pending
+> Status: Step 9 production device, Event Log, and process collectors implemented; cross-version/manual acceptance pending
 >
-> Last updated: 2026-07-27
+> Last updated: 2026-08-03
 
 This document records the assumptions, constraints, and decisions that future implementation work must preserve or deliberately supersede. A changed decision must include the reason, consequences, and tests or measurements that justify it.
 
@@ -71,6 +71,7 @@ All six source projects and four test projects now exist in the root solution. T
 | SDK used for Step 1 validation | `10.0.302` |
 | C# | `14.0` |
 | Microsoft.Data.Sqlite | `10.0.10` (reserved for the persistence step) |
+| System.Diagnostics.EventLog | `10.0.10` |
 | Microsoft.Extensions.Hosting | `10.0.10` |
 | Microsoft.Extensions.DependencyInjection | `10.0.10` |
 | Microsoft.NET.Test.Sdk | `18.8.1` |
@@ -142,11 +143,12 @@ Age cleanup and size cleanup delete the oldest rows in bounded chunks. File comp
 
 ## Step 5 live timeline implementation
 
-- Step 5 originally registered `SyntheticEventCollector` to prove this route. Step 7 keeps it available only for explicit test composition; the production host now registers the real device collector instead.
+- Step 5 originally registered `SyntheticEventCollector` to prove this route. It remains available only for explicit test composition; the production host now registers real device and Event Log collectors instead.
 - The pipeline owns a `live-timeline` `DropOldest` sink with capacity 2,048, batches of at most 100, and a 100 ms flush interval.
 - `LiveTimelineEventFeed` retains only the latest 2,000 events and reports revision gaps when a consumer falls behind.
 - `TimelinePageViewModel` displays at most 1,000 rows and applies dispatcher updates in batches of at most 100.
 - WPF uses a recycling, row-virtualized `DataGrid`; selecting a row reveals normalized details and the structured payload.
+- The page host stretches selected views in both dimensions so the timeline grid receives the card's remaining height at the supported 980 x 640 minimum window size; an STA WPF layout test guards against the grid collapsing when the window is not maximized.
 - Pausing blocks only feed consumption and dispatcher changes. The collector, pipeline, and SQLite writer continue. Resume performs a bounded query reload and then consumes newer feed revisions.
 - Search, category/severity selection, and newest/oldest order build bounded `DiagnosticEventQuery` values. Stale reloads are cancelled.
 - Collector health, storage mode, sink/feed displacement, and sanitized errors are surfaced without placing event payloads in internal logs.
@@ -238,11 +240,31 @@ A case-insensitive 4,096-interface cache retains present/arrival metadata for re
 
 ### Event Log
 
-Use `System.Diagnostics.Eventing.Reader.EventLogWatcher`. Each configured channel/query is isolated so a missing, disabled, malformed, or inaccessible channel degrades only that subscription. Every watcher and `EventRecord` is disposed.
+Step 8 uses `System.Diagnostics.Eventing.Reader.EventLogWatcher`. The host creates one `IEventCollector` per enabled channel/query definition, giving each subscription its own supervisor task, status, retry lifecycle, and 1,024-record callback queue. System, Application, and Driver Frameworks User-Mode Operational are the initial defaults and are checked at runtime.
+
+The watcher callback owns each delivered `EventRecord`, wraps it, and performs only a non-blocking bounded-queue transfer. Formatting, property selection, redaction, normalization, and pipeline publishing run on the collector worker. A rejected wrapper is disposed immediately and increments visible loss. Cancellation stops the watcher before completing/draining the queue; all remaining records are disposed.
+
+Startup uses a one-record `EventLogReader` query probe so missing/disabled/invalid/inaccessible configuration fails before the long-lived watcher is considered running. The probe and any record it returns are disposed. Watchers use `readExistingEvents: false`, so only records written after registration enter the timeline.
+
+Permanent configuration failures publish one degraded health event and remain cancellably alive without retry churn. A runtime watcher failure returns to the existing bounded supervisor retry policy. Other subscription collectors and device monitoring continue independently.
+
+Raw XML is never requested. Localized formatted descriptions are optional, bounded, and redacted before persistence. Structured event data starts with an empty allowlist and enters the raw payload only through explicit name/index selections. Core provider/event/time/level/channel metadata is preserved when optional formatting or fields are unreadable.
 
 ### Processes
 
-Step 9 will compare WMI trace events with polling/retained-process-handle fallbacks. The application reports an exit code or crash only when Windows supplied reliable evidence.
+Step 9 uses a two-tier, watched-name-only strategy. When allowed, two `System.Management.ManagementEventWatcher` subscriptions listen to `Win32_ProcessStartTrace` and `Win32_ProcessStopTrace`; their WQL predicates contain only the executable names explicitly configured by the user. The source never requests command lines, executable paths, SIDs, usernames, or unrelated process records. `TIME_CREATED` supplies the trace timestamp, and `ExitStatus` is included only from a readable stop trace.
+
+WMI process-trace access was denied to the non-elevated account on Windows 10 build 19045. Basic monitoring therefore does not depend on WMI: a one-second background reconciliation calls `Process.GetProcessesByName` only for the bounded watched list (32 names by default). It discovers already-running processes and observed starts/exits, while visibly degrading the collector to disclose that sub-interval processes and reliable exit codes can be missed. Elevation is never requested automatically. Native non-elevated tests observe a longer-lived `cmd.exe` start/exit through this fallback and verify cleanup; WMI trace delivery remains an optional access-dependent optimization requiring separate validation.
+
+Both paths identify an instance with PID plus UTC start time. `Process.StartTime` is used when accessible; otherwise the first observation time is preserved and explicitly marked as an observed fallback. A missing start time, access denial, disappearance between polls, or unavailable exit status remains `unknown` and is never relabeled as a crash.
+
+The source owns both WMI watchers atomically and disposes partially created watchers if either registration fails. Native callbacks perform a minimal copy into the collector's 1,024-entry bounded queue. Polling, WMI object reading, normalization, and publishing run away from the WPF thread. Reconfiguration stops and disposes the old source before applying the new revision, and collector shutdown has a five-second bound.
+
+Restart-loop detection uses event timestamps rather than wall-clock sleeps: three starts of the same executable inside 30 seconds produce one warning until the window falls below threshold. At most 20 recent starts are retained for each bounded watched name. A recent exit followed by a start is labeled as an observed restart without inferring cause.
+
+Responsiveness checking runs every five seconds only for a process exposing a top-level window. A background `SendMessageTimeout(WM_NULL, SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT)` probe has a 75 ms bound and publishes only state transitions. A process without a top-level window is `not-applicable`, not hung. The generated `LibraryImport` stub is the only reason the Windows infrastructure project enables unsafe compilation; application code does not manipulate unmanaged memory.
+
+The Step 9 WPF Configuration page edits the in-memory watched-name registry immediately. The list is session-only until the profile/persistent configuration work in Step 14.
 
 ### Services
 
@@ -337,6 +359,12 @@ The shortcut is unassigned by default. Registration conflicts are visible, and n
 - **Decision:** Implement `CM_Register_Notification` over a `RegisterDeviceNotification` hidden-window implementation for the Step 7 production collector.
 - **Reason:** The supported baseline is Windows 10/11, while Configuration Manager notifications are supported from Windows 8 onward and do not couple collector lifetime to an HWND, window class, or message thread.
 - **Consequence:** The production callback copies only bounded interface facts and returns immediately. `CM_Unregister_Notification` runs outside the callback and completes before callback context is released. The implementation is shipped in the development build, but hardware acceptance remains conditional until physical USB keyboard removal/arrival is recorded on Windows 10 and Windows 11.
+
+### ADR-015: One supervised collector per Event Log subscription
+
+- **Decision:** Represent each enabled channel/XPath pair as its own `WindowsEventLogCollector` and `EventLogWatcher`, with a bounded callback queue and independent health identity.
+- **Reason:** Channel access, enabled state, query validity, and runtime watcher reliability vary independently. Per-subscription supervision prevents a disabled optional channel from restarting or stopping healthy System/Application watchers.
+- **Consequence:** Collector IDs are `windows-event-log.<subscription-id>` and IDs/channel-query pairs must be unique. Permanent configuration errors stay degraded without retry churn; retryable watcher failures use the common bounded supervisor. Configuration UI/profile loading will construct these definitions in a later step without changing the collector boundary.
 
 ## 16. Assumptions
 
@@ -447,20 +475,71 @@ Not yet validated:
 
 Step 7 is therefore implemented but **not accepted** against its hardware exit criteria.
 
-## 22. Open decisions and validation gates
+## 22. Step 8 implementation and validation record
+
+Implemented on 2026-08-03:
+
+- The production host enables independent System, Application, and Driver Frameworks User-Mode Operational subscriptions alongside device monitoring; synthetic generation remains off.
+- Channel name, XPath, enabled state, formatted-description choice, and indexed structured-property allowlist are immutable validated configuration.
+- One unavailable subscription emits a normalized degraded event and health state without stopping other collectors.
+- `EventLogWatcher` callbacks transfer owned `EventRecord` wrappers through a 1,024-entry bounded queue without blocking on formatting, SQLite, the shared pipeline, or WPF.
+- Record timestamps, provider, event ID, standard level/severity, channel, process/record/activity identifiers, summary, description, and allowlisted safe properties normalize into schema version 1.
+- Formatted descriptions and selected string properties are bounded and redacted before persistence; raw XML is never requested.
+- Fake-adapter tests cover normalization, time/severity mapping, redaction/allowlisting, unreadable records, permanent and retryable failures, overflow reporting, disposal, duplicate starts, cancellation, and clean restart.
+- On non-elevated Windows 10 build 19045 x64, native tests pass for three repeated System and Application watcher start/stop cycles, missing-channel classification, invalid-XPath classification, and zero retained watchers.
+- On that machine, System and Application are enabled and accessible; Driver Frameworks User-Mode Operational is disabled and therefore expected to show an isolated degraded health state.
+- The complete Debug and Release solutions build with zero warnings/errors; 75 ordinary tests pass and nine explicitly opt-in native tests skip in each ordinary run. All nine native tests pass when enabled in both configurations on the Windows 10 validation machine.
+- The self-contained `win-x64` Release publish succeeds. The packaged WPF process creates its main window, starts the production host, accepts a normal close request, and exits with code 0; its sanitized internal log contains the expected start/stop lifecycle with no collector/startup failure.
+
+Not yet validated:
+
+- A newly written matching Event Log record reaching the production WPF timeline without refresh
+- Duplicate-delivery behavior under the documented manual trigger across full application restarts
+- Windows 11 registration, delivery, and cleanup
+- Access-denied classification against a real restricted channel
+
+Step 8 is implemented but **not accepted** against all of its Windows/manual exit criteria. `README.md` contains the controlled Application-log delivery procedure.
+
+## 23. Step 9 implementation and validation record
+
+Implemented on 2026-08-03:
+
+- The production host enables `windows-processes`, while its watched list starts empty and therefore collects no process activity by default.
+- The WPF Configuration page accepts arbitrary executable filenames, rejects paths/duplicates, applies changes through a revisioned registry, caps the default list at 32, and clearly labels the list as session-only.
+- Filtered WMI start/stop traces are attempted only for configured names; one-second watched-name polling provides the non-elevated fallback and already-running reconciliation.
+- Process instances use PID plus exact or explicitly approximate UTC start time. Unknown start/exit facts remain unknown, and a non-zero code is not itself labeled a crash.
+- The collector publishes observed-running, start, exit, restart-loop, responsiveness transition, degraded-source, and visible-loss events through a 1,024-entry bounded raw queue.
+- Active instance state is capped at 4,096. Each of the at most 32 watched names retains at most 20 restart timestamps, and one warning is active per name/window.
+- Responsiveness probes run off the UI thread, apply only to top-level windows, have a 75 ms native timeout, and treat non-timeout failures as unknown.
+- WMI watchers are registered as an atomic pair, partially created watchers are disposed on failure, runtime watcher stops are visible, polling cancellation is finite, and reconfiguration/shutdown release the source.
+- Deterministic tests cover configuration validation/signaling/bounds, PID/start identity, unknown and reliable exit codes, rapid short-lived restart sequences, single loop-warning behavior, meaningful responsiveness transitions, instance bounds, source degradation, cancellation, and host/UI composition.
+- The Debug and Release solutions build with zero warnings/errors. Each ordinary suite run contains 87 passing tests and 10 explicitly skipped native tests; the targeted native suite contains 10 passing tests when enabled in both configurations.
+- On non-elevated Windows 10 build 19045 x64, WMI process trace registration returned access denied. The same native test confirmed that fallback polling observed a controlled longer-lived `cmd.exe` start/exit and released all source resources. The fallback correctly reported the exit code as unknown.
+- The self-contained `win-x64` Release publish succeeds. The packaged WPF process creates a main window, accepts a normal close request, exits with code 0, and records expected sanitized host start/stop messages without an unhandled failure.
+
+Not yet validated:
+
+- A watched process start/exit reaching the production WPF timeline through the documented manual procedure
+- WMI trace delivery and reliable `ExitStatus` on an account allowed to subscribe
+- A real unresponsive GUI transition without intentionally destabilizing user work
+- Windows 11 configuration, delivery, responsiveness, and cleanup
+
+Step 9 is implemented but **not accepted** against every manual/cross-version exit criterion. `README.md` contains the exact watched-process procedure and current polling limitation.
+
+## 24. Open decisions and validation gates
 
 | Decision | Resolve by | Evidence needed |
 |---|---|---|
 | Production sink capacities and UI batch interval | Steps 4, 5, 15 | Burst/load measurements |
 | SQLite batch size/delay and retention defaults | Steps 4, 15 | Latency, growth, purge measurements |
 | Final device notification API acceptance | Step 6/7 | CM production source implemented; physical Win10/Win11 evidence still required |
-| Process observation strategy | Step 9 | Rapid-process spike and permission tests |
+| Process observation strategy | Step 9 | Filtered optional WMI plus non-elevated polling selected; WMI access-enabled and Windows 11 evidence remain |
 | Service observation interval/API | Step 10 | Resource and transition tests |
 | Incident partial-export behavior | Step 11/12 | UX decision and boundary tests |
-| Event Log message allowlist/redaction | Steps 8/12 | Privacy review and adversarial test data |
+| Event Log message allowlist/redaction | Step 12 | Step 8 persistence redaction is tested; export preview/second-pass adversarial review remains |
 | Timeline control and performance target | Step 5 | Virtualization and sustained-burst test |
 
-## 23. Definition of architectural completion
+## 25. Definition of architectural completion
 
 An architectural change is complete only when:
 

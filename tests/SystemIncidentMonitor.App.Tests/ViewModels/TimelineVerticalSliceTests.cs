@@ -267,7 +267,9 @@ public sealed class TimelineVerticalSliceTests
                 syntheticCollectorOptions: collectorOptions,
                 liveTimelineOptions: timelineOptions,
                 enableSyntheticCollector: true,
-                enableDeviceCollector: false);
+                enableDeviceCollector: false,
+                enableEventLogCollectors: false,
+                enableProcessCollector: false);
         }
 
         public IHost Host { get; }

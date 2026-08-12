@@ -23,6 +23,9 @@
         <DataTemplate DataType="{x:Type pageViewModels:TimelinePageViewModel}">
             <pages:TimelinePage />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type pageViewModels:ConfigurationPageViewModel}">
+            <pages:ConfigurationPage />
+        </DataTemplate>
     </Window.Resources>
 
     <Grid>
@@ -169,7 +172,10 @@
                 BorderBrush="{StaticResource PanelBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="10">
-                <ContentControl Content="{Binding CurrentPage}" />
+                <ContentControl
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Stretch"
+                    Content="{Binding CurrentPage}" />
             </Border>
 
             <StackPanel Grid.Column="4">

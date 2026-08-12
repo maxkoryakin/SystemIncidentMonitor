@@ -1,16 +1,16 @@
 # Privacy and Data Handling
 
-> Status: Step 7 production device collection boundary implemented
+> Status: Step 9 production device, Event Log, and opt-in process collection boundaries implemented
 >
-> Last updated: 2026-07-27
+> Last updated: 2026-08-03
 
 System Incident Monitor is a local troubleshooting utility. It is not employee-monitoring software, a keylogger, or a content-inspection tool.
 
 ## Current implementation
 
-The WPF application registers the local Windows device-notification collector. It observes device-interface arrival/removal facts and allowlisted metadata, but does not observe process, service, Event Log, keyboard text, or network activity. It has no telemetry, automatic upload, or connected export.
+The WPF application registers local Windows device-notification, Event Log, and process collectors. It observes device-interface arrival/removal facts, allowlisted device metadata, new matching records from configured Event Log channels, and limited lifecycle/responsiveness facts only for executable names the user adds. It does not observe services, keyboard text, unrelated processes, or network activity. It has no telemetry, automatic upload, or connected export.
 
-The normalized event model enforces bounded text, correlation-property, and raw-payload sizes. Structured input is copied before it leaves normalization. These are data-minimization foundations, not a claim that collector-specific allowlists or export redaction are implemented.
+The normalized event model enforces bounded text, correlation-property, and raw-payload sizes. Structured input is copied before it leaves normalization. The Event Log collector uses explicit property allowlists and redacts detected paths, email addresses, HTTP(S) URLs, IP addresses, the current username, and the computer name before persistence. Export-specific preview and second-pass redaction remain future work.
 
 Pipeline and collector failures record only component IDs, counters, health states, and exception type names. Exception messages and diagnostic payloads are not copied into application-internal error logs.
 
@@ -35,13 +35,13 @@ The current records describe host start, shutdown, and sanitized application fai
 
 ## Local event storage
 
-The Step 4 event database is stored at:
+The local event database is stored at:
 
 ```text
 %LOCALAPPDATA%\SystemIncidentMonitor\data\events.db
 ```
 
-It is local-only, is not telemetry, and is never uploaded automatically. The database stores only normalized diagnostic events emitted by enabled collectors. In the Step 7 production host, the only enabled collector records device-interface arrivals/removals and the allowlisted metadata described below. The synthetic demonstration remains available only when a test host explicitly enables it.
+It is local-only, is not telemetry, and is never uploaded automatically. The database stores only normalized diagnostic events emitted by enabled collectors. The production host records device-interface arrivals/removals, configured Event Log records, and observations for explicitly watched executable names under the boundaries described below. The synthetic demonstration remains available only when a test host explicitly enables it.
 
 If SQLite cannot be used after finite retries, the application preserves the database and switches to a bounded in-memory session store. That fallback holds at most 10,000 events and one hour by default and is erased when the process exits. User-configurable retention and visible storage controls remain future work.
 
@@ -62,7 +62,7 @@ When the corresponding collector is enabled, the application may store:
 - UTC/local timestamps and event order
 - Collector, category, severity, event type, source, and summary
 - Plug and Play metadata such as friendly name, manufacturer, class, interface path, device instance ID, VID/PID, serial number when Windows exposes it, and parent hub/controller
-- Watched process name, PID, observed start time, exit time, and exit code only when reliably available
+- Watched process name, PID, observed start time, exit time, exit code only when reliably available, and limited top-level-window responsiveness state
 - Watched Windows service name and observed status changes
 - Configured Windows Event Log channel, provider, event ID, level, timestamp, and allowlisted/redacted properties
 - Incident descriptions entered directly into the application
@@ -71,6 +71,8 @@ When the corresponding collector is enabled, the application may store:
 - In later milestones, aggregated resource samples and other explicitly enabled diagnostic signals
 
 Collection is limited to data relevant to enabled diagnostic functions.
+
+Step 9 process observation is opt-in by executable name. It does not store command lines, executable paths, environment variables, loaded modules, window titles, process owners/SIDs, or activity from names the user did not configure. The default list is empty and session-only. If WMI trace access is unavailable, polling queries only the configured names. Responsiveness uses a bounded `WM_NULL` liveness probe and does not inspect window content or user input.
 
 ## Data the application must never collect
 
@@ -98,6 +100,10 @@ Default policy:
 - Raw payload fields are optional, structured, size-limited, and allowlisted.
 - Redaction runs again during export.
 - Collector errors and internal logs do not embed raw event payloads.
+
+Step 8 enforces this policy in the production collector. Raw XML is never requested. Each subscription defaults to zero indexed event-data properties; properties enter storage only when configuration names and indexes them explicitly. Formatted descriptions are limited to 8,000 characters. Each selected string is limited to 1,024 UTF-8 bytes and all selected values share a 16,384-byte budget before normalization. Missing message resources or unreadable fields preserve only safer core metadata rather than broadening collection.
+
+Redaction is defense in depth, not a guarantee that arbitrary provider text can never contain sensitive material in an unexpected form. The database remains private local diagnostic data and future exports must still show an inclusion preview and run the redactor again.
 
 If a future option enables a sensitive field, it must be:
 
@@ -204,6 +210,8 @@ Release-blocking tests and reviews include:
 - Confirmation that keyboard use produces no text events
 - Confirmation that no network connection is initiated
 - Verification that disabled collectors acquire no data
+
+Automated Step 8 tests cover user/machine/path/email/URL/IP redaction, nested structured strings, property allowlisting, and the permanent absence of raw XML from collector payloads.
 
 Privacy regressions are defects even when the affected data never leaves the machine.
 

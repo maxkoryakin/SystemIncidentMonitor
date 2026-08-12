@@ -1,8 +1,8 @@
 # System Incident Monitor — Incremental Development Plan
 
-> Status: Step 7 production device collector implemented; physical Windows 10/11 acceptance tests pending.
+> Status: Step 9 process collector implemented; manual WPF and cross-version acceptance records pending.
 >
-> Last updated: 2026-07-27
+> Last updated: 2026-08-03
 
 ## 1. Purpose of this document
 
@@ -20,7 +20,8 @@ This is the working roadmap for building **System Incident Monitor** without try
 | 5 — Prove the vertical slice with a fake collector | Complete (2026-07-27) |
 | 6 — Device notification technical spike | Implemented; physical Win10/Win11 acceptance pending |
 | 7 — Production device collector | Implemented; physical Win10/Win11 acceptance pending |
-| 8–16 | Not started |
+| 8 — Implement the Windows Event Log collector | Implemented; live delivery/Windows 11 acceptance pending |
+| 9–16 | Not started |
 
 Future development work should:
 
@@ -463,6 +464,8 @@ Exit criteria:
 
 ### Step 8 — Implement the Windows Event Log collector
 
+Implementation status (2026-08-03): production collectors, configuration models, runtime channel/query validation, redaction, failure isolation, bounded callback queues, health reporting, fake-adapter tests, and Windows 10 native lifecycle tests are implemented. A controlled new record reaching the WPF timeline without refresh and Windows 11 validation remain acceptance blockers.
+
 Tasks:
 
 - Add configurable channel and XPath-query models.
@@ -479,6 +482,8 @@ Exit criteria:
 - Restarting a watcher does not create duplicate subscriptions.
 
 ### Step 9 — Implement the process collector
+
+**Implementation status:** Complete on 2026-08-03. Deterministic and non-elevated Windows 10 native fallback validation pass. Manual WPF timeline evidence, access-enabled WMI delivery, and Windows 11 validation remain acceptance records.
 
 Tasks:
 

@@ -2,11 +2,13 @@
 
 > Status: schema design; profile loading and UI are not implemented
 >
-> Last updated: 2026-07-27
+> Last updated: 2026-08-03
 
 Profiles are versioned JSON configuration documents. They select and highlight diagnostic data; they do not add vendor behavior to collectors or Core.
 
 Full profile import/export and the example profile catalog are planned after the first milestone. First-milestone settings should still use compatible versioned configuration models so the later profile system does not require a rewrite.
+
+Step 8 now has an immutable runtime model for Event Log subscription ID, channel, XPath, enabled state, formatted-description choice, and indexed property allowlist. It is composed in code for the current defaults; JSON profile loading and configuration UI remain unimplemented.
 
 ## Principles
 
@@ -178,4 +180,3 @@ Profile schema changes require:
 - Tests for old, current, malformed, and future versions
 - Preservation of user-edited vendor/config values
 - No silent broadening of data collection
-

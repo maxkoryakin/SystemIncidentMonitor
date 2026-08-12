@@ -1,0 +1,125 @@
+<UserControl
+    x:Class="SystemIncidentMonitor.App.Views.Pages.ConfigurationPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+            <TextBlock
+                FontSize="12"
+                FontWeight="Bold"
+                Foreground="{StaticResource AccentBrush}"
+                Text="STEP 9 · PROCESS MONITORING" />
+            <TextBlock
+                Margin="0,8,0,0"
+                FontSize="28"
+                FontWeight="SemiBold"
+                Text="Watched applications" />
+            <TextBlock
+                MaxWidth="700"
+                Margin="0,12,0,0"
+                Foreground="{StaticResource SecondaryTextBrush}"
+                Text="Choose application executable names to watch. The monitor records only lifecycle and limited window-responsiveness observations for these names; it does not read command lines, files, typed text, or user identities."
+                TextWrapping="Wrap" />
+
+            <Border Margin="0,24,0,0" Style="{StaticResource PanelStyle}">
+                <StackPanel>
+                    <TextBlock
+                        FontSize="16"
+                        FontWeight="SemiBold"
+                        Text="Add an executable" />
+                    <TextBlock
+                        Margin="0,7,0,0"
+                        Foreground="{StaticResource SecondaryTextBrush}"
+                        Text="Enter a file name such as notepad.exe. A folder path is neither needed nor accepted."
+                        TextWrapping="Wrap" />
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            MinWidth="340"
+                            Height="38"
+                            VerticalContentAlignment="Center"
+                            AutomationProperties.AutomationId="WatchedProcessName"
+                            Text="{Binding NewExecutableName, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button
+                            Grid.Column="1"
+                            Width="110"
+                            Height="38"
+                            Margin="10,0,0,0"
+                            AutomationProperties.AutomationId="AddWatchedProcess"
+                            Command="{Binding AddProcessCommand}"
+                            Content="Add to watch" />
+                    </Grid>
+                    <TextBlock
+                        Margin="0,10,0,0"
+                        Foreground="{StaticResource SecondaryTextBrush}"
+                        Text="{Binding StatusMessage}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Border Margin="0,18,0,0" Style="{StaticResource PanelStyle}">
+                <StackPanel>
+                    <TextBlock
+                        FontSize="16"
+                        FontWeight="SemiBold"
+                        Text="Currently watched" />
+                    <TextBlock
+                        Margin="0,7,0,12"
+                        Foreground="{StaticResource SecondaryTextBrush}"
+                        Text="Changes take effect immediately. In this step, the list lasts for this application session; profile persistence arrives in a later configuration milestone."
+                        TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding WatchedProcesses}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border
+                                    Margin="0,0,0,8"
+                                    Padding="12,8"
+                                    Background="{StaticResource InputBackgroundBrush}"
+                                    BorderBrush="{StaticResource ControlBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="5">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock
+                                            VerticalAlignment="Center"
+                                            FontWeight="SemiBold"
+                                            Text="{Binding}" />
+                                        <Button
+                                            Grid.Column="1"
+                                            MinWidth="82"
+                                            Padding="10,5"
+                                            Command="{Binding DataContext.RemoveProcessCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            Content="Remove" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock
+                        Margin="0,6,0,0"
+                        Foreground="{StaticResource SecondaryTextBrush}"
+                        Text="Nothing is watched until you add a name. This prevents collection of unrelated application activity."
+                        TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding WatchedProcesses.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

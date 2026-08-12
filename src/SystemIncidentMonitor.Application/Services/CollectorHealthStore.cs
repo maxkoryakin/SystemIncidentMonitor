@@ -5,8 +5,9 @@ using SystemIncidentMonitor.Core.Models;
 
 namespace SystemIncidentMonitor.Application.Services;
 
-public sealed class CollectorHealthStore(IClock clock)
-    : ICollectorHealthService
+public sealed class CollectorHealthStore(IClock clock) :
+    ICollectorHealthService,
+    ICollectorHealthReporter
 {
     private readonly object _sync = new();
     private readonly Dictionary<string, CollectorHealth> _health =
@@ -136,6 +137,26 @@ public sealed class CollectorHealthStore(IClock clock)
                 current.RetryAttempt,
                 current.NextRetryUtc,
                 checked(current.DroppedEventCount + 1)));
+    }
+
+    void ICollectorHealthReporter.ReportRunning(
+        string collectorId) =>
+        SetStatus(
+            collectorId,
+            CollectorStatus.Running);
+
+    void ICollectorHealthReporter.ReportDegraded(
+        string collectorId,
+        string errorCode,
+        string sanitizedError)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(errorCode);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sanitizedError);
+        SetStatus(
+            collectorId,
+            CollectorStatus.Degraded,
+            errorCode: errorCode,
+            sanitizedError: sanitizedError);
     }
 
     private void Update(

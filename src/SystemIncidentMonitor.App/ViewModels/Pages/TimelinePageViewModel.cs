@@ -92,7 +92,11 @@ public sealed class TimelinePageViewModel :
         Title = "Live timeline";
         TimelineLabel = featureState.TimelineLabel;
         TimelineNotice = featureState.TimelineNotice;
-        ActiveEventDescription = featureState.DeviceCollectorEnabled
+        ActiveEventDescription = featureState.ProcessCollectorEnabled
+            ? "newest configured Windows observations update in bounded batches"
+            : featureState.EventLogCollectorEnabled
+            ? "newest Windows observations update in bounded batches"
+            : featureState.DeviceCollectorEnabled
             ? "newest observed events update in bounded batches"
             : featureState.SyntheticCollectorEnabled
                 ? "newest synthetic events update in bounded batches"
